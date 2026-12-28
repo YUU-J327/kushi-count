@@ -2,7 +2,9 @@
 // 設定（Settings → Variables and Secrets）:
 //   LINE_TOKEN  チャネルアクセストークン（Secret）
 //   PASS        自分で決めた合言葉（Secret）
-//   LINE_TO     送り先のID（なくてもよい。ないときはbotの友だち全員に送る）
+//   LINE_TO     送り先のグループID（C から始まる。ないときは送らない）
+//   LINE_SECRET チャネルシークレット（Secret。グループIDを調べるときに使う）
+// グループIDの調べ方: LINE_TO が空の間だけ、グループで「グループID」と送るとbotがIDを返す
 const CORS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
@@ -50,10 +52,39 @@ function flex(t) {
   };
 }
 
+// LINEから届いた通知。署名が正しいときだけ読み、「グループID」と言われたらIDを返す（返信は無料枠を使わない）
+async function webhook(req, env, signature) {
+  if (!env.LINE_TOKEN?.trim() || !env.LINE_SECRET?.trim()) return reply('setup', 500);
+  const raw = await req.arrayBuffer();
+  let ok = false;
+  try {
+    const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(env.LINE_SECRET.trim()),
+      { name: 'HMAC', hash: 'SHA-256' }, false, ['verify']);
+    ok = await crypto.subtle.verify('HMAC', key, Uint8Array.from(atob(signature), (c) => c.charCodeAt(0)), raw);
+  } catch {}
+  if (!ok) return reply('signature', 401);
+  let events;
+  try { events = JSON.parse(new TextDecoder().decode(raw)).events; } catch { return reply('bad', 400); }
+  if (env.LINE_TO?.trim() || !Array.isArray(events)) return reply('ok', 200);
+  for (const e of events) {
+    if (e?.type !== 'message' || e.message?.type !== 'text' || e.source?.type !== 'group' || !e.replyToken) continue;
+    if (!/^グループ(ID|id|ＩＤ)$/.test(e.message.text.trim())) continue;
+    const res = await fetch('https://api.line.me/v2/bot/message/reply', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${env.LINE_TOKEN.trim()}` },
+      body: JSON.stringify({ replyToken: e.replyToken, messages: [{ type: 'text', text: e.source.groupId }] }),
+    });
+    if (!res.ok) console.log('LINE reply error', res.status, await res.text());
+  }
+  return reply('ok', 200);
+}
+
 export default {
   async fetch(req, env) {
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
     if (req.method !== 'POST') return reply('ready', 200);
+    const signature = req.headers.get('x-line-signature');
+    if (signature) return webhook(req, env, signature);
     if (!env.LINE_TOKEN?.trim() || !env.PASS?.trim()) return reply('setup', 500);
 
     let body;
@@ -62,10 +93,11 @@ export default {
     if (typeof body.text !== 'string' || !body.text.trim() || body.text.length > 4500) return reply('bad', 400);
 
     const to = env.LINE_TO?.trim();
-    const post = (message) => fetch(`https://api.line.me/v2/bot/message/${to ? 'push' : 'broadcast'}`, {
+    if (!to) return reply('to', 500);
+    const post = (message) => fetch('https://api.line.me/v2/bot/message/push', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${env.LINE_TOKEN.trim()}` },
-      body: JSON.stringify({ ...(to && { to }), messages: [message] }),
+      body: JSON.stringify({ to, messages: [message] }),
     });
     const plain = { type: 'text', text: body.text }, table = flex(body.table);
     let res = await post(table || plain);
@@ -78,7 +110,7 @@ export default {
     console.log('LINE error', res.status, await res.text());
     if (res.status === 401 || res.status === 403) return reply('token', 502);
     if (res.status === 429) return reply('limit', 502);
-    if (res.status === 400 && to) return reply('to', 502);
+    if (res.status === 400) return reply('to', 502);
     return reply('line', 502);
   },
 };
