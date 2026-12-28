@@ -30,8 +30,8 @@ function flex(t) {
     contents: r.map((text, i) => ({
       type: 'text', text, size: kind === 'head' ? 'xs' : 'sm', wrap: i === 0 || kind === 'head',
       flex: i === 0 ? 4 : 3, align: i === 0 ? 'start' : 'end',
-      weight: kind !== 'head' && (kind === 'total' || i === 3 || i === 4) ? 'bold' : 'regular',
-      color: kind === 'head' || i === 5 ? '#6B665E' : i === 4 ? '#8A5A00' : '#1D1B18',
+      weight: kind !== 'head' && (kind === 'total' || i === 3 || i === 5) ? 'bold' : 'regular',
+      color: kind === 'head' || i === 4 ? '#6B665E' : i === 5 ? '#8A5A00' : '#1D1B18',
     })),
   });
   const items = t.rows.slice(0, -1).map((r) => row(r, 'item'));

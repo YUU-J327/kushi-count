@@ -16,7 +16,7 @@ main{max-width:520px;margin:0 auto;padding:calc(14px + env(safe-area-inset-top))
 header{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
 h1{font-size:20px;margin:0}
 #date{color:var(--sub);font-size:14px;margin:0}
-.row{display:grid;grid-template-columns:minmax(0,1fr) 54px 54px 42px 46px 38px;gap:5px;align-items:center;padding:5px 0;border-bottom:1px solid var(--line)}
+.row{display:grid;grid-template-columns:minmax(0,1fr) 54px 54px 42px 38px 46px;gap:5px;align-items:center;padding:5px 0;border-bottom:1px solid var(--line)}
 .head{color:var(--sub);font-size:14px;text-align:right;position:sticky;top:0;background:var(--bg);z-index:1}
 .name{overflow-wrap:anywhere}
 input{width:100%;height:44px;border:1px solid transparent;border-radius:8px;background:var(--field);color:var(--fg);font:inherit;font-size:19px;padding:0 10px}
@@ -37,7 +37,7 @@ legend{padding:0;color:var(--sub);font-size:14px;margin-bottom:6px}
 .item{border-bottom:1px solid var(--line);padding:6px 0}.item .erow{border:0;padding:0}
 .week{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:6px}
 .week label{color:var(--sub);font-size:13px;text-align:center}.week input{text-align:center;padding:0}
-@media (max-width:350px){.row{grid-template-columns:minmax(0,1fr) 42px 42px 36px 38px 31px;gap:4px}.head{font-size:12px}.name{font-size:15px}.row input.n{font-size:16px;padding:0 4px}.sum,.plus,.total .plus,#ta{font-size:16px}.add{font-size:13px}.total .sum,.total .plus,#ta{font-size:15px}.total .add{font-size:12px}#tb,#tf{padding-right:6px}}
+@media (max-width:350px){.row{grid-template-columns:minmax(0,1fr) 42px 42px 36px 31px 38px;gap:4px}.head{font-size:12px}.name{font-size:15px}.row input.n{font-size:16px;padding:0 4px}.sum,.plus,.total .plus,#ta{font-size:16px}.add{font-size:13px}.total .sum,.total .plus,#ta{font-size:15px}.total .add{font-size:12px}#tb,#tf{padding-right:6px}}
 .empty{color:var(--sub);font-weight:400}
 .total{border-bottom:0;border-top:2px solid var(--fg);margin-top:-1px;padding:12px 0;font-weight:600}
 #tb,#tf{padding-right:8px}
@@ -63,9 +63,9 @@ button:disabled{opacity:.3}
 <header><div><h1>串カウント</h1><p id="date"></p></div><button id="edit" type="button">串を編集</button></header>
 <section id="count">
   <fieldset><legend id="dayNote"></legend><div class="seg" id="days"></div></fieldset>
-  <div class="row head"><span></span><span>後ろ</span><span>前</span><span>今日<br>合計</span><span id="plusHead"></span><span>追加</span></div>
+  <div class="row head"><span></span><span>後ろ</span><span>前</span><span>今日<br>合計</span><span>追加</span><span id="plusHead"></span></div>
   <div id="rows"></div>
-  <div class="row total"><span>全部</span><span class="sum" id="tb"></span><span class="sum" id="tf"></span><span class="sum" id="ta"></span><span class="plus" id="tp"></span><span class="add" id="tq"></span></div>
+  <div class="row total"><span>全部</span><span class="sum" id="tb"></span><span class="sum" id="tf"></span><span class="sum" id="ta"></span><span class="add" id="tq"></span><span class="plus" id="tp"></span></div>
   <button class="main" id="send" type="button">LINEに送る</button>
   <div class="actions"><button id="copy" type="button">結果をコピー</button><button id="clear" type="button">数字を消す</button></div>
 </section>
@@ -115,7 +115,7 @@ function totals(){
   items.forEach((it,i)=>{
     b+=+it.b;f+=+it.f;
     p+=plus(it);
-    const a=$('rows').children[i].lastChild, q=a.previousSibling, s=q.previousSibling, blank=it.b===''&&it.f==='';
+    const q=$('rows').children[i].lastChild, a=q.previousSibling, s=a.previousSibling, blank=it.b===''&&it.f==='';
     a.textContent=plus(it)?'+'+plus(it):'';
     q.textContent=blank&&!plus(it)?'–':+it.b + +it.f + plus(it);
     s.textContent=blank?'–':+it.b + +it.f;s.classList.toggle('empty',blank);
@@ -143,7 +143,7 @@ function render(){
       x.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){const a=[...document.querySelectorAll('input.n')];const n=a[a.indexOf(x)+1];n?n.focus():x.blur()}};
       r.append(x);
     }
-    r.append(el('span','sum'),el('span','plus'),el('span','add'));return r;
+    r.append(el('span','sum'),el('span','add'),el('span','plus'));return r;
   }));
   totals();
   $('erows').replaceChildren(...items.map((it,i)=>{
@@ -167,15 +167,15 @@ $('undo').onclick=()=>{if(backup)items=JSON.parse(backup);backup=null;save();ren
 // 串　後ろ　前　今日の合計　明日の分を足した合計
 function resultText(){
   const sum=k=>items.reduce((a,i)=>a+ +i[k],0), P=items.reduce((a,i)=>a+plus(i),0), b=sum('b'), f=sum('f');
-  const line=(n,b,f,p)=>`${n}　${+b}　${+f}　（${+b + +f}）（${+b + +f + p}${p?` +${p}`:''}）`;
-  return [now(),`串　後ろ　前　（今日の合計）（${dayName().replace(/（.*/,'')}の合計${P?' +追加':''}）`,...items.map(i=>line(i.n,i.b,i.f,plus(i))),line('全部',b,f,P),
+  const line=(n,b,f,p)=>`${n}　${+b}　${+f}　（${+b + +f}）${p?`（+${p}）`:''}（${+b + +f + p}）`;
+  return [now(),`串　後ろ　前　（今日の合計）${P?'（追加）':''}（${dayName().replace(/（.*/,'')}の合計）`,...items.map(i=>line(i.n,i.b,i.f,plus(i))),line('全部',b,f,P),
     `${dayName()}${P?'の分を追加':'は追加なし'}`].join('\n');
 }
 // LINE botに送る表（列をそろえて表示するため）
 function resultTable(){
   const sum=k=>items.reduce((a,i)=>a+ +i[k],0), P=items.reduce((a,i)=>a+plus(i),0), d=curDay();
-  const row=(n,b,f,p)=>[n,`${+b}`,`${+f}`,`${+b + +f}`,`${+b + +f + p}`,p?`+${p}`:'-'];
-  return {title:now(),head:['串','後ろ','前','今日\n合計',(d===(base().getDay()+1)%7?'明日':W[d]+'曜')+'\n合計','追加'],
+  const row=(n,b,f,p)=>[n,`${+b}`,`${+f}`,`${+b + +f}`,p?`+${p}`:'-',`${+b + +f + p}`];
+  return {title:now(),head:['串','後ろ','前','今日\n合計','追加',(d===(base().getDay()+1)%7?'明日':W[d]+'曜')+'\n合計'],
     rows:[...items.map(i=>row(i.n,i.b,i.f,plus(i))),row('全部',sum('b'),sum('f'),P)],note:`${dayName()}${P?'の分を追加':'は追加なし'}`};
 }
 $('copy').onclick=async()=>{
