@@ -171,6 +171,13 @@ function resultText(){
   return [now(),`串　後ろ　前　（今日の合計）（${dayName().replace(/（.*/,'')}の合計${P?' +追加':''}）`,...items.map(i=>line(i.n,i.b,i.f,plus(i))),line('全部',b,f,P),
     `${dayName()}${P?'の分を追加':'は追加なし'}`].join('\n');
 }
+// LINE botに送る表（列をそろえて表示するため）
+function resultTable(){
+  const sum=k=>items.reduce((a,i)=>a+ +i[k],0), P=items.reduce((a,i)=>a+plus(i),0), d=curDay();
+  const row=(n,b,f,p)=>[n,`${+b}`,`${+f}`,`${+b + +f}`,`${+b + +f + p}`,p?`+${p}`:'-'];
+  return {title:now(),head:['串','後ろ','前','今日\n合計',(d===(base().getDay()+1)%7?'明日':W[d]+'曜')+'\n合計','追加'],
+    rows:[...items.map(i=>row(i.n,i.b,i.f,plus(i))),row('全部',sum('b'),sum('f'),P)],note:`${dayName()}${P?'の分を追加':'は追加なし'}`};
+}
 $('copy').onclick=async()=>{
   const t=resultText();
   try{await navigator.clipboard.writeText(t);$('out').hidden=true;say('コピーしました。メモやLINEに貼り付けできます')}
@@ -192,7 +199,7 @@ $('send').onclick=async()=>{
   const b=$('send');b.disabled=true;b.textContent='送信中…';say('');
   const c=new AbortController(),timer=setTimeout(()=>c.abort(),15000);
   try{
-    const res=await fetch(bot.url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pass:bot.pass,text:resultText()}),signal:c.signal});
+    const res=await fetch(bot.url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pass:bot.pass,text:resultText(),table:resultTable()}),signal:c.signal});
     const code=(await res.json().catch(()=>({}))).code;
     say(res.ok&&code==='ok'?'LINEに送りました':({
       pass:'合言葉が違います',setup:'Workerの設定が足りません（LINE_TOKEN と PASS）',token:'LINEのトークンが違うか、期限が切れています',
