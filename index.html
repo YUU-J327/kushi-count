@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="apple-mobile-web-app-title" content="串カウント">
+<meta name="color-scheme" content="dark light">
+<title>串カウント</title>
+<style>
+:root{--bg:#000;--fg:#f2f0ec;--sub:#a29d95;--line:#2b2926;--field:#1b1a18;--accent:#f0b429;--on:#1a1300;--danger:#ff8a75}
+@media (prefers-color-scheme:light){:root{--bg:#fff;--fg:#1d1b18;--sub:#6b665e;--line:#e2ded7;--field:#f4f1ec;--accent:#8a5a00;--on:#fff;--danger:#b3261e}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.4 -apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;padding-bottom:env(safe-area-inset-bottom)}
+main{max-width:520px;margin:0 auto;padding:calc(14px + env(safe-area-inset-top)) 16px 28px}
+header{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+h1{font-size:20px;margin:0}
+#date{color:var(--sub);font-size:14px;margin:0}
+.row{display:grid;grid-template-columns:minmax(0,1fr) 54px 54px 42px 46px 38px;gap:5px;align-items:center;padding:5px 0;border-bottom:1px solid var(--line)}
+.head{color:var(--sub);font-size:14px;text-align:right;position:sticky;top:0;background:var(--bg);z-index:1}
+.name{overflow-wrap:anywhere}
+input{width:100%;height:44px;border:1px solid transparent;border-radius:8px;background:var(--field);color:var(--fg);font:inherit;font-size:19px;padding:0 10px}
+input.n{text-align:right;font-variant-numeric:tabular-nums}
+input:focus{outline:none;border-color:var(--accent)}
+.sum{text-align:right;font-size:20px;font-weight:600;font-variant-numeric:tabular-nums}
+.plus{text-align:right;font-size:20px;font-weight:600;color:var(--accent);font-variant-numeric:tabular-nums}
+.total .sum,.total .plus{font-size:18px}
+.add{text-align:right;color:var(--sub);font-size:15px;font-weight:400;font-variant-numeric:tabular-nums}
+.total .add{font-size:14px}
+.head{align-items:end;line-height:1.25}
+.row input.n{padding:0 8px}
+fieldset{border:0;margin:4px 0 6px;padding:0;min-width:0}
+legend{padding:0;color:var(--sub);font-size:14px;margin-bottom:6px}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px}
+.seg button{padding:0}
+.seg button[aria-pressed=true]{background:var(--accent);color:var(--on);border-color:var(--accent);font-weight:600}
+.item{border-bottom:1px solid var(--line);padding:6px 0}.item .erow{border:0;padding:0}
+.week{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:6px}
+.week label{color:var(--sub);font-size:13px;text-align:center}.week input{text-align:center;padding:0}
+@media (max-width:350px){.row{grid-template-columns:minmax(0,1fr) 42px 42px 36px 38px 31px;gap:4px}.head{font-size:12px}.name{font-size:15px}.row input.n{font-size:16px;padding:0 4px}.sum,.plus,.total .plus,#ta{font-size:16px}.add{font-size:13px}.total .sum,.total .plus,#ta{font-size:15px}.total .add{font-size:12px}#tb,#tf{padding-right:6px}}
+.empty{color:var(--sub);font-weight:400}
+.total{border-bottom:0;border-top:2px solid var(--fg);margin-top:-1px;padding:12px 0;font-weight:600}
+#tb,#tf{padding-right:8px}
+button{font:inherit;min-height:44px;border-radius:8px;border:1px solid var(--line);background:none;color:var(--fg);padding:0 14px;cursor:pointer}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button:disabled{opacity:.3}
+#send{width:100%;margin-top:10px}
+#bot{margin:0 0 16px;font-size:14px;color:var(--sub)}#bot p{margin:0 0 8px}#bot label{display:block;margin:6px 0 3px}#bot input{font-size:16px}
+
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.main{background:var(--accent);color:var(--on);border-color:var(--accent);font-weight:600}
+.erow{display:grid;grid-template-columns:minmax(0,1fr) 44px 44px 60px;gap:6px;padding:5px 0;border-bottom:1px solid var(--line)}
+.erow button{padding:0}.del{color:var(--danger)}
+#add{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-top:12px}
+#msg{min-height:44px;margin-top:10px;display:flex;align-items:center;gap:12px;color:var(--sub);font-size:15px}
+#msg:not(:has(#msgText:empty)){position:sticky;bottom:0;background:var(--bg);color:var(--fg);padding:8px 0}
+#out{width:100%;height:230px;background:var(--field);color:var(--fg);border:1px solid var(--line);border-radius:8px;font:16px/1.5 inherit;padding:10px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<header><div><h1>串カウント</h1><p id="date"></p></div><button id="edit" type="button">串を編集</button></header>
+<section id="count">
+  <fieldset><legend id="dayNote"></legend><div class="seg" id="days"></div></fieldset>
+  <div class="row head"><span></span><span>後ろ</span><span>前</span><span>今日<br>合計</span><span id="plusHead"></span><span>追加</span></div>
+  <div id="rows"></div>
+  <div class="row total"><span>全部</span><span class="sum" id="tb"></span><span class="sum" id="tf"></span><span class="sum" id="ta"></span><span class="plus" id="tp"></span><span class="add" id="tq"></span></div>
+  <button class="main" id="send" type="button">LINEに送る</button>
+  <div class="actions"><button id="copy" type="button">結果をコピー</button><button id="clear" type="button">数字を消す</button></div>
+</section>
+<section id="editor" hidden>
+  <form id="bot"><p id="botNote"></p>
+  <label for="botUrl">WorkerのURL</label><input id="botUrl" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://〇〇.workers.dev">
+  <label for="botPass">合言葉</label><input id="botPass" autocomplete="off" autocapitalize="off" spellcheck="false">
+  <div class="actions"><button class="main">保存</button><button id="botOff" type="button">設定を消す</button></div></form>
+  <fieldset><legend>表の「1」は何本分？</legend><div class="seg" id="units"></div></fieldset>
+  <div id="erows"></div>
+  <form id="add"><input id="newName" placeholder="追加する串の名前" aria-label="追加する串の名前" autocomplete="off"><button class="main">追加</button></form>
+</section>
+<div id="msg" role="status"><span id="msgText"></span><button id="undo" type="button" hidden>元に戻す</button></div>
+<textarea id="out" readonly hidden aria-label="コピー用の結果"></textarea>
+</main>
+<script>
+const KEY='kushi-count-v1';
+const DEFAULTS=['ささみ','皮','ぼんじり','もも','手羽トロ','せせり','ずり','こころ','だきみ'];
+const $=id=>document.getElementById(id);
+// 曜日ごとの追加表（12/19版）　順番は 月・火・木・金・土
+const DAYS=[1,2,4,5,6], W='日月火水木金土', A=[5,10,4,6,10], B=[5,8,4,5,8];
+const TABLE={'もも':A,'モモ':A,'皮':A,'ずり':A,'砂肝':A,'こころ':A,'心':A,'ささみ':A,'ササミ':A,'せせり':[4,7,3,3,7],'セセリ':[4,7,3,3,7],'手羽トロ':B,'羽トロ':B,'ぼんじり':B};
+const week=n=>[...(TABLE[n]||[0,0,0,0,0])];
+let unit=10, day=null, dayFor='';
+let items=DEFAULTS.map(n=>({n,b:'',f:'',w:week(n)})), backup=null, editing=false;
+try{const s=JSON.parse(localStorage.getItem(KEY));if(Array.isArray(s))items=s.map(i=>({n:String(i.n),b:tens('b',clean(i.b)),f:clean(i.f),w:Array.isArray(i.w)&&i.w.length===5?i.w.map(x=>+clean(x)):week(String(i.n))}));if(localStorage.getItem(KEY+'-unit')==='1')unit=1}catch(e){}
+
+// 全角数字も半角にして、数字以外は取り除く
+function clean(v){return String(v??'').replace(/[０-９]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0)).replace(/\D/g,'').slice(0,5)}
+// 「後ろ」は1けただけなら10倍にする（1→10）
+function tens(k,v){return k==='b'&&/^[1-9]$/.test(v)?v+'0':v}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(items))}catch(e){}}
+function say(t,undo){$('msgText').textContent=t;$('undo').hidden=!undo}
+function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
+// 朝5時までは前の日として数える
+function base(){return new Date(Date.now()-5*3600e3)}
+function now(){const d=base();return `${d.getFullYear()}年${d.getMonth()+1}月${d.getDate()}日（${'日月火水木金土'[d.getDay()]}）`}
+function snapshot(){backup=JSON.stringify(items)}
+
+const curDay=()=>{const d=base();if(day!==null&&dayFor!==d.toDateString())day=null;return day??(d.getDay()+1)%7};
+const plus=it=>{const i=DAYS.indexOf(curDay());return i<0?0:it.w[i]*unit};
+const dayName=()=>{const d=curDay();return d===(base().getDay()+1)%7?`明日（${W[d]}）`:`${W[d]}曜日`};
+function seg(id,list,cur,pick){$(id).replaceChildren(...list.map(([v,t,l])=>{const b=el('button','',t);b.type='button';b.setAttribute('aria-pressed',v===cur);if(l)b.setAttribute('aria-label',l);b.onclick=()=>{pick(v);render();[...$(id).children].find(x=>x.getAttribute('aria-pressed')==='true').focus()};return b}))}
+
+function totals(){
+  let b=0,f=0,p=0;
+  items.forEach((it,i)=>{
+    b+=+it.b;f+=+it.f;
+    p+=plus(it);
+    const a=$('rows').children[i].lastChild, q=a.previousSibling, s=q.previousSibling, blank=it.b===''&&it.f==='';
+    a.textContent=plus(it)?'+'+plus(it):'';
+    q.textContent=blank&&!plus(it)?'–':+it.b + +it.f + plus(it);
+    s.textContent=blank?'–':+it.b + +it.f;s.classList.toggle('empty',blank);
+  });
+  $('tb').textContent=b;$('tf').textContent=f;$('tp').textContent=b+f+p;$('ta').textContent=b+f;$('tq').textContent=p?'+'+p:'';
+}
+function render(){
+  $('date').textContent=now();
+  const t=(base().getDay()+1)%7,d=curDay();
+  $('dayNote').textContent=(d===t?`明日（${W[d]}）`:`${W[d]}曜日`)+(DAYS.includes(d)?'の表の分を追加中':'は追加なし');
+  $('plusHead').innerHTML=(d===t?'明日':W[d]+'曜')+'<br>合計';
+  seg('days',[...W].map((w,i)=>[i,w,w+'曜日']),d,v=>{day=v;dayFor=base().toDateString()});
+  seg('units',[[10,'10本'],[1,'1本']],unit,v=>{unit=v;try{localStorage.setItem(KEY+'-unit',v)}catch(e){}});
+  $('botNote').textContent=bot.url?'LINE bot：設定済み':'LINE bot：未設定（送るとLINEが開き、送り先を選びます）';$('botOff').disabled=!bot.url;
+  $('count').hidden=editing;$('editor').hidden=!editing;$('out').hidden=true;
+  $('edit').textContent=editing?'完了':'串を編集';
+  $('rows').replaceChildren(...items.map(it=>{
+    const r=el('div','row');r.append(el('span','name',it.n));
+    for(const [k,label] of [['b','後ろ'],['f','前']]){
+      const x=el('input','n');x.inputMode='numeric';x.autocomplete='off';x.value=it[k];
+      x.setAttribute('aria-label',`${it.n} ${label}`);
+      x.onfocus=()=>x.select();
+      const upd=()=>{const v=clean(x.value);if(x.value!==v)x.value=v;it[k]=tens(k,v);totals();save()};
+      x.oninput=e=>{if(!e.isComposing)upd()};x.onblur=()=>{upd();x.value=it[k]};x.addEventListener('compositionend',upd);
+      x.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){const a=[...document.querySelectorAll('input.n')];const n=a[a.indexOf(x)+1];n?n.focus():x.blur()}};
+      r.append(x);
+    }
+    r.append(el('span','sum'),el('span','plus'),el('span','add'));return r;
+  }));
+  totals();
+  $('erows').replaceChildren(...items.map((it,i)=>{
+    const o=el('div','item'),r=el('div','erow'),x=el('input');x.value=it.n;x.setAttribute('aria-label','串の名前');
+    x.onchange=()=>{const v=x.value.trim();if(v){it.n=v;save()}else x.value=it.n};
+    const mv=(t,d,l)=>{const b=el('button','',t);b.type='button';b.setAttribute('aria-label',`${it.n}を${l}へ`);b.disabled=!items[i+d];
+      b.onclick=()=>{[items[i],items[i+d]]=[items[i+d],items[i]];save();say('');render()};return b};
+    const del=el('button','del','削除');del.type='button';del.setAttribute('aria-label',`${it.n}を削除`);
+    del.onclick=()=>{snapshot();items.splice(i,1);save();render();say(`${it.n}を削除しました`,true)};
+    r.append(x,mv('↑',-1,'上'),mv('↓',1,'下'),del);
+    const wk=el('div','week');
+    DAYS.forEach((dd,j)=>{const l=el('label','',W[dd]),q=el('input');q.inputMode='numeric';q.value=it.w[j];q.setAttribute('aria-label',`${it.n} ${W[dd]}曜日の追加`);q.onfocus=()=>q.select();
+      q.onchange=()=>{it.w[j]=+clean(q.value);q.value=it.w[j];save();totals()};l.append(q);wk.append(l)});
+    o.append(r,wk);return o;
+  }));
+}
+$('edit').onclick=()=>{editing=!editing;say('');render()};
+$('add').onsubmit=e=>{e.preventDefault();const v=$('newName').value.trim();if(!v)return;items.push({n:v,b:'',f:'',w:week(v)});$('newName').value='';save();say('');render()};
+$('clear').onclick=()=>{snapshot();items.forEach(i=>{i.b=i.f=''});save();render();say('数字を消しました',true)};
+$('undo').onclick=()=>{if(backup)items=JSON.parse(backup);backup=null;save();render();say('元に戻しました')};
+// 串　後ろ　前　今日の合計　明日の分を足した合計
+function resultText(){
+  const sum=k=>items.reduce((a,i)=>a+ +i[k],0), P=items.reduce((a,i)=>a+plus(i),0), b=sum('b'), f=sum('f');
+  const line=(n,b,f,p)=>`${n}　${+b}　${+f}　（${+b + +f}）（${+b + +f + p}${p?` +${p}`:''}）`;
+  return [now(),`串　後ろ　前　（今日の合計）（${dayName().replace(/（.*/,'')}の合計${P?' +追加':''}）`,...items.map(i=>line(i.n,i.b,i.f,plus(i))),line('全部',b,f,P),
+    `${dayName()}${P?'の分を追加':'は追加なし'}`].join('\n');
+}
+$('copy').onclick=async()=>{
+  const t=resultText();
+  try{await navigator.clipboard.writeText(t);$('out').hidden=true;say('コピーしました。メモやLINEに貼り付けできます')}
+  catch(e){$('out').hidden=false;$('out').value=t;$('out').select();say('自動コピーできないので、下の文字をコピーしてください')}
+};
+// LINE bot。LINEの鍵はWorker側だけに置く。ここではWorkerのURLと合言葉をこのスマホの中に保存する
+let bot={};try{bot=JSON.parse(localStorage.getItem(KEY+'-bot'))||{};localStorage.removeItem(KEY+'-hook')}catch(e){}
+$('bot').onsubmit=e=>{
+  e.preventDefault();let u;try{u=new URL($('botUrl').value.trim())}catch(e){}
+  const pass=$('botPass').value.trim();
+  if(!u||u.protocol!=='https:'){say('WorkerのURLを確かめてください（https:// から始まります）');return}
+  if(!pass){say('合言葉を入れてください');return}
+  bot={url:u.origin,pass};try{localStorage.setItem(KEY+'-bot',JSON.stringify(bot))}catch(e){}
+  $('botUrl').value=$('botPass').value='';editing=false;render();say('保存しました。「LINEに送る」でbotが送ります');
+};
+$('botOff').onclick=()=>{bot={};try{localStorage.removeItem(KEY+'-bot')}catch(e){}render();say('LINE botの設定を消しました')};
+$('send').onclick=async()=>{
+  if(!bot.url){location.href='https://line.me/R/share?text='+encodeURIComponent(resultText());return}
+  const b=$('send');b.disabled=true;b.textContent='送信中…';say('');
+  const c=new AbortController(),timer=setTimeout(()=>c.abort(),15000);
+  try{
+    const res=await fetch(bot.url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pass:bot.pass,text:resultText()}),signal:c.signal});
+    const code=(await res.json().catch(()=>({}))).code;
+    say(res.ok&&code==='ok'?'LINEに送りました':({
+      pass:'合言葉が違います',setup:'Workerの設定が足りません（LINE_TOKEN と PASS）',token:'LINEのトークンが違うか、期限が切れています',
+      limit:'今月の無料通数を使い切ったか、送りすぎです',to:'LINE_TO（送り先）が違います'}[code]||'送れませんでした。WorkerのURLを確かめてください'));
+  }catch(e){say('送れたか確認できません。電波とWorkerのURLを確かめて、LINEに届いていなければもう一度送ってください')}
+  clearTimeout(timer);b.disabled=false;b.textContent='LINEに送る';
+};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!editing&&!document.activeElement.matches('input'))render()});
+render();
+</script>
+</body>
+</html>
