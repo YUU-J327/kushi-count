@@ -19,11 +19,13 @@ async function same(a, b) {
   return x.reduce((d, v, i) => d | (v ^ y[i]), 0) === 0;
 }
 
-// 列のそろった表（Flex Message）。形がおかしいときは null を返し、普通の文字で送る
+// 列のそろった表（Flex Message）。夜数えは6列、昼数えは4列。形がおかしいときは null を返し、普通の文字で送る
 const str = (s, max) => typeof s === 'string' && s.trim() !== '' && s.length <= max;
 function flex(t) {
-  const line = (r) => Array.isArray(r) && r.length === 6 && r.every((s) => str(s, 40));
-  if (!t || !str(t.title, 40) || !str(t.note, 40) || !line(t.head)) return null;
+  const cols = t?.head?.length;
+  if (cols !== 6 && cols !== 4) return null;
+  const line = (r) => Array.isArray(r) && r.length === cols && r.every((s) => str(s, 40));
+  if (!str(t.title, 40) || !str(t.note, 40) || !line(t.head)) return null;
   if (!Array.isArray(t.rows) || !t.rows.length || t.rows.length > 50 || !t.rows.every(line)) return null;
   const row = (r, kind) => ({
     type: 'box', layout: 'horizontal', alignItems: kind === 'head' ? 'flex-end' : 'center',

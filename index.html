@@ -45,6 +45,8 @@ button{font:inherit;min-height:44px;border-radius:8px;border:1px solid var(--lin
 button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 button:disabled{opacity:.3}
 #send{width:100%;margin-top:10px}
+#mode{margin:4px 0 10px}
+.noon .row{grid-template-columns:minmax(0,1fr) 64px 64px 60px}.noon .row>:nth-child(n+5),.noon fieldset{display:none}
 #bot{margin:0 0 16px;font-size:14px;color:var(--sub)}#bot p{margin:0 0 8px}#bot label{display:block;margin:6px 0 3px}#bot input{font-size:16px}
 
 .actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
@@ -62,8 +64,9 @@ button:disabled{opacity:.3}
 <main>
 <header><div><h1>串カウント</h1><p id="date"></p></div><button id="edit" type="button">串を編集</button></header>
 <section id="count">
+  <div class="seg" id="mode" role="group" aria-label="夜数えと昼数えの切り替え"></div>
   <fieldset><legend id="dayNote"></legend><div class="seg" id="days"></div></fieldset>
-  <div class="row head"><span></span><span>後ろ</span><span>前</span><span>今日<br>合計</span><span>追加</span><span id="plusHead"></span></div>
+  <div class="row head"><span></span><span>後ろ</span><span>前</span><span id="sumHead"></span><span>追加</span><span id="plusHead"></span></div>
   <div id="rows"></div>
   <div class="row total"><span>全部</span><span class="sum" id="tb"></span><span class="sum" id="tf"></span><span class="sum" id="ta"></span><span class="add" id="tq"></span><span class="plus" id="tp"></span></div>
   <button class="main" id="send" type="button">LINEに送る</button>
@@ -90,13 +93,13 @@ const DAYS=[1,2,4,5,6], W='日月火水木金土', A=[5,10,4,6,10], B=[5,8,4,5,8
 const TABLE={'もも':A,'モモ':A,'皮':A,'ずり':A,'砂肝':A,'こころ':A,'心':A,'ささみ':A,'ササミ':A,'せせり':[4,7,3,3,7],'セセリ':[4,7,3,3,7],'手羽トロ':B,'羽トロ':B,'ぼんじり':B};
 const week=n=>[...(TABLE[n]||[0,0,0,0,0])];
 let unit=10, day=null, dayFor='';
-let items=DEFAULTS.map(n=>({n,b:'',f:'',w:week(n)})), backup=null, editing=false;
-try{const s=JSON.parse(localStorage.getItem(KEY));if(Array.isArray(s))items=s.map(i=>({n:String(i.n),b:tens('b',clean(i.b)),f:clean(i.f),w:Array.isArray(i.w)&&i.w.length===5?i.w.map(x=>+clean(x)):week(String(i.n))}));if(localStorage.getItem(KEY+'-unit')==='1')unit=1}catch(e){}
+let items=DEFAULTS.map(n=>({n,b:'',f:'',hb:'',hf:'',w:week(n)})), backup=null, editing=false;
+try{const s=JSON.parse(localStorage.getItem(KEY));if(Array.isArray(s))items=s.map(i=>({n:String(i.n),b:tens('b',clean(i.b)),f:clean(i.f),hb:tens('hb',clean(i.hb)),hf:clean(i.hf),w:Array.isArray(i.w)&&i.w.length===5?i.w.map(x=>+clean(x)):week(String(i.n))}));if(localStorage.getItem(KEY+'-unit')==='1')unit=1}catch(e){}
 
 // 全角数字も半角にして、数字以外は取り除く
 function clean(v){return String(v??'').replace(/[０-９]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0)).replace(/\D/g,'').slice(0,5)}
 // 「後ろ」は1けただけなら10倍にする（1→10）
-function tens(k,v){return k==='b'&&/^[1-9]$/.test(v)?v+'0':v}
+function tens(k,v){return (k==='b'||k==='hb')&&/^[1-9]$/.test(v)?v+'0':v}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(items))}catch(e){}}
 function say(t,undo){$('msgText').textContent=t;$('undo').hidden=!undo}
 function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
@@ -106,19 +109,22 @@ function now(){const d=base();return `${d.getFullYear()}年${d.getMonth()+1}月$
 function snapshot(){backup=JSON.stringify(items)}
 
 const curDay=()=>{const d=base();if(day!==null&&dayFor!==d.toDateString())day=null;return day??(d.getDay()+1)%7};
-const plus=it=>{const i=DAYS.indexOf(curDay());return i<0?0:it.w[i]*unit};
+// 昼数え：夜とは別の数字（hb・hf）を使い、追加は足さない。日が変わったら夜数えに戻る
+let noonFor='';try{noonFor=localStorage.getItem(KEY+'-noon')||''}catch(e){}
+const noon=()=>noonFor===base().toDateString(), K=k=>noon()?'h'+k:k;
+const plus=it=>{if(noon())return 0;const i=DAYS.indexOf(curDay());return i<0?0:it.w[i]*unit};
 const dayName=()=>{const d=curDay();return d===(base().getDay()+1)%7?`明日（${W[d]}）`:`${W[d]}曜日`};
 function seg(id,list,cur,pick){$(id).replaceChildren(...list.map(([v,t,l])=>{const b=el('button','',t);b.type='button';b.setAttribute('aria-pressed',v===cur);if(l)b.setAttribute('aria-label',l);b.onclick=()=>{pick(v);render();[...$(id).children].find(x=>x.getAttribute('aria-pressed')==='true').focus()};return b}))}
 
 function totals(){
-  let b=0,f=0,p=0;
+  let b=0,f=0,p=0;const kb=K('b'),kf=K('f');
   items.forEach((it,i)=>{
-    b+=+it.b;f+=+it.f;
+    b+=+it[kb];f+=+it[kf];
     p+=plus(it);
-    const q=$('rows').children[i].lastChild, a=q.previousSibling, s=a.previousSibling, blank=it.b===''&&it.f==='';
+    const q=$('rows').children[i].lastChild, a=q.previousSibling, s=a.previousSibling, blank=it[kb]===''&&it[kf]==='';
     a.textContent=plus(it)?'+'+plus(it):'';
-    q.textContent=blank&&!plus(it)?'–':+it.b + +it.f + plus(it);
-    s.textContent=blank?'–':+it.b + +it.f;s.classList.toggle('empty',blank);
+    q.textContent=blank&&!plus(it)?'–':+it[kb] + +it[kf] + plus(it);
+    s.textContent=blank?'–':+it[kb] + +it[kf];s.classList.toggle('empty',blank);
   });
   $('tb').textContent=b;$('tf').textContent=f;$('tp').textContent=b+f+p;$('ta').textContent=b+f;$('tq').textContent=p?'+'+p:'';
 }
@@ -126,6 +132,8 @@ function render(){
   $('date').textContent=now();
   const t=(base().getDay()+1)%7,d=curDay();
   $('dayNote').textContent=(d===t?`明日（${W[d]}）`:`${W[d]}曜日`)+(DAYS.includes(d)?'の表の分を追加中':'は追加なし');
+  seg('mode',[[false,'夜数え'],[true,'昼数え']],noon(),v=>{noonFor=v?base().toDateString():'';try{localStorage.setItem(KEY+'-noon',noonFor)}catch(e){}say('')});
+  $('count').classList.toggle('noon',noon());$('sumHead').innerHTML=noon()?'昼の<br>合計':'今日<br>合計';
   $('plusHead').innerHTML=(d===t?'明日':W[d]+'曜')+'<br>合計';
   seg('days',[...W].map((w,i)=>[i,w,w+'曜日']),d,v=>{day=v;dayFor=base().toDateString()});
   seg('units',[[10,'10本'],[1,'1本']],unit,v=>{unit=v;try{localStorage.setItem(KEY+'-unit',v)}catch(e){}});
@@ -134,7 +142,7 @@ function render(){
   $('edit').textContent=editing?'完了':'串を編集';
   $('rows').replaceChildren(...items.map(it=>{
     const r=el('div','row');r.append(el('span','name',it.n));
-    for(const [k,label] of [['b','後ろ'],['f','前']]){
+    for(const [k,label] of [[K('b'),'後ろ'],[K('f'),'前']]){
       const x=el('input','n');x.inputMode='numeric';x.autocomplete='off';x.value=it[k];
       x.setAttribute('aria-label',`${it.n} ${label}`);
       x.onfocus=()=>x.select();
@@ -161,18 +169,24 @@ function render(){
   }));
 }
 $('edit').onclick=()=>{editing=!editing;say('');render()};
-$('add').onsubmit=e=>{e.preventDefault();const v=$('newName').value.trim();if(!v)return;items.push({n:v,b:'',f:'',w:week(v)});$('newName').value='';save();say('');render()};
-$('clear').onclick=()=>{snapshot();items.forEach(i=>{i.b=i.f=''});save();render();say('数字を消しました',true)};
+$('add').onsubmit=e=>{e.preventDefault();const v=$('newName').value.trim();if(!v)return;items.push({n:v,b:'',f:'',hb:'',hf:'',w:week(v)});$('newName').value='';save();say('');render()};
+$('clear').onclick=()=>{snapshot();items.forEach(i=>{i[K('b')]=i[K('f')]=''});save();render();say('数字を消しました',true)};
 $('undo').onclick=()=>{if(backup)items=JSON.parse(backup);backup=null;save();render();say('元に戻しました')};
 // 串　後ろ　前　今日の合計　明日の分を足した合計
 function resultText(){
+  if(noon()){const t=noonTable();return [t.title,'串　後ろ　前　（昼の合計）',...t.rows.map(([n,b,f,s])=>`${n}　${b}　${f}　（${s}）`)].join('\n')}
   const sum=k=>items.reduce((a,i)=>a+ +i[k],0), P=items.reduce((a,i)=>a+plus(i),0), b=sum('b'), f=sum('f');
   const line=(n,b,f,p)=>`${n}　${+b}　${+f}　（${+b + +f}）${p?`（+${p}）`:''}（${+b + +f + p}）`;
   return [now(),`串　後ろ　前　（今日の合計）${P?'（追加）':''}（${dayName().replace(/（.*/,'')}の合計）`,...items.map(i=>line(i.n,i.b,i.f,plus(i))),line('全部',b,f,P),
     `${dayName()}${P?'の分を追加':'は追加なし'}`].join('\n');
 }
 // LINE botに送る表（列をそろえて表示するため）
+function noonTable(){
+  const row=(n,b,f)=>[n,`${+b}`,`${+f}`,`${+b + +f}`], sum=k=>items.reduce((a,i)=>a+ +i[k],0);
+  return {title:`${now()} 昼`,head:['串','後ろ','前','昼の\n合計'],rows:[...items.map(i=>row(i.n,i.hb,i.hf)),row('全部',sum('hb'),sum('hf'))],note:'昼数え'};
+}
 function resultTable(){
+  if(noon())return noonTable();
   const sum=k=>items.reduce((a,i)=>a+ +i[k],0), P=items.reduce((a,i)=>a+plus(i),0), d=curDay();
   const row=(n,b,f,p)=>[n,`${+b}`,`${+f}`,`${+b + +f}`,p?`+${p}`:'-',`${+b + +f + p}`];
   return {title:now(),head:['串','後ろ','前','今日\n合計','追加',(d===(base().getDay()+1)%7?'明日':W[d]+'曜')+'\n合計'],
